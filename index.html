@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>秩父鉄道 貨物ダイヤグラム</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 運転区に貼られた列車ダイヤ。正確で静か、飾りなし。
+   IDEA: 方眼紙に描かれた業務用スジ(列車運行図表)。
+   PICTURE: 横軸=時刻、縦軸=駅のダイヤグラム。積車(上り)と返空(下り)のスジ、待避の水平線。
+   COLOUR and TYPE: 白い方眼紙、墨色の罫線、積車=朱、返空=藍。BIZ UDPGothic。
+   LAYOUT: 見出し→切替→ダイヤ(横スクロール)→選択列車の詳細→時刻表→注記。 */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf6,#14161a);--ink:light-dark(#1c1c1c,#e9e7e1);--mute:light-dark(#6b6862,#9a978f);
+--grid:light-dark(#e9e5db,#23272e);--grid2:light-dark(#cfc9ba,#363b44);--hour:light-dark(#8d8676,#5f6672);
+--up:light-dark(#c8371e,#ff7a5c);--dn:light-dark(#1f4fa3,#7aa7ff);--panel:light-dark(#ffffff,#1b1e23);--line:light-dark(#d8d3c7,#30343c);
+--sign:light-dark(#f2b632,#c98f12);--signink:light-dark(#7a5300,#f2c55c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "BIZ UDPGothic","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(4vw,14px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.1;margin:0 0 6px;text-wrap:balance}
+.lede{margin:0;color:var(--mute);font-size:15px;max-width:72ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:18px 0 10px}
+.seg{display:inline-flex;border:1px solid var(--grid2);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border:0;background:var(--panel);color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--grid2)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+button:focus-visible{outline:3px solid var(--dn);outline-offset:2px}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.key i{display:inline-block;width:26px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+.key .k-up{color:var(--up)}.key .k-dn{color:var(--dn)}.key .k-x{border-top-style:dashed;color:var(--mute)}
+.key .k-s{width:18px;height:10px;border:0;background:var(--sign);border-radius:2px}
+.dia{display:flex;border:1px solid var(--line);background:var(--panel);border-radius:6px;overflow:hidden}
+.labels{flex:none;width:78px;position:relative;border-right:1px solid var(--line);font-size:12px}
+.labels div{position:absolute;right:7px;transform:translateY(-50%);white-space:nowrap;text-align:right;line-height:1}
+.labels .mj{font-weight:700;font-size:13px}.labels .mn{color:var(--mute)}
+.sc{overflow-x:auto;flex:1;-webkit-overflow-scrolling:touch}
+svg text{font-family:inherit}
+.detail{margin-top:14px;min-height:76px;padding:14px 16px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.detail h3{margin:0 0 6px;font-size:19px}
+.detail p{margin:0;font-size:15px}
+.detail .times{display:flex;flex-wrap:wrap;gap:4px 16px;font-variant-numeric:tabular-nums}
+.detail .times span{white-space:nowrap}
+.detail .stop{background:light-dark(#fff1c9,#3a3218);border-radius:4px;padding:0 4px}
+.empty{color:var(--mute);font-size:15px}
+h2{font-size:22px;margin:0 0 10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;background:var(--panel)}
+th,td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:right;white-space:nowrap;vertical-align:top}
+th{font-weight:700;background:light-dark(#f1eee6,#20242a)}
+td:first-child,th:first-child{text-align:left}
+td.n{text-align:left;color:var(--mute);white-space:normal;min-width:14em}
+td.w{text-align:left;white-space:normal;min-width:13em}
+.tt td,.tt th{padding:4px 8px;text-align:center;min-width:3.6em;cursor:pointer;border-left:1px solid var(--line)}
+.tt .stn{position:sticky;left:0;z-index:1;text-align:left;background:light-dark(#f7f5ef,#1f2228);min-width:6.5em;cursor:default;border-left:0}
+.tt .stn.mj{font-weight:700}.tt .stn small{color:var(--mute);font-size:12px}
+.tt i{color:var(--mute);font-style:normal;font-size:12.5px}
+.tt b{font-weight:700}
+.tt td.n{white-space:normal;min-width:6em;font-size:12px;text-align:left;vertical-align:top}
+.tt .sel{background:light-dark(#fff3cf,#2d2a1a)}
+.tt thead th{position:sticky;top:0}
+tbody tr{cursor:pointer}
+.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+.note{font-size:14px;color:var(--mute);max-width:80ch}
+.note li{margin-bottom:4px}
+a{color:var(--dn)}
+
+.wx{margin:14px 0 4px;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:10px 12px}
+.wx h2{font-size:17px;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.wx h2 small{font-size:12px;font-weight:400;color:var(--mute)}
+.wxr{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.wxd{flex:none;min-width:88px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-variant-numeric:tabular-nums;font-size:13px;line-height:1.35;text-align:left;background:var(--panel);color:var(--ink);cursor:pointer;min-height:44px}
+.wxd[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.wxd b{display:block;font-size:13px}.wxd .hi{color:var(--up)}.wxd .lo{color:var(--dn)}.wxd .pp{color:var(--mute)}
+.wxd .mk{float:right;font-weight:700}
+.locs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:10px;margin-top:10px}
+.loc{border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.loc-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.loc-h .mk{font-size:20px;font-weight:700}.loc-h .nm{font-weight:700}.loc-h .vd{color:var(--mute);font-size:14px}
+.strip{display:flex;gap:2px;margin:6px 0;overflow-x:auto}
+.strip span{flex:1 0 22px;text-align:center;font-size:11px;color:var(--mute)}
+.strip span i{display:block;height:16px;border-radius:3px;margin-bottom:2px}
+.c-sun{background:#f5b400}.c-partly{background:#ffd966}.c-cloudy{background:#b9c3cc}.c-overcast{background:#7c8894}.c-drizzle{background:#8db8e6}.c-rain{background:#2f6db5}.c-dark{background:light-dark(#e3e0d8,#2a2d33)}
+.fr{display:flex;flex-wrap:wrap;gap:4px 6px;font-size:13px;font-variant-numeric:tabular-nums}
+.fr span{white-space:nowrap;border:1px solid var(--line);border-radius:4px;padding:1px 6px;cursor:pointer}
+.fr span i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:0}
+.fr .u{color:var(--up)}.fr .d{color:var(--dn)}
+.wxmeta{font-size:12px;color:var(--mute);margin-top:6px}
+.wlegend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--mute);margin-top:4px}.wlegend i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:3px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <h1>秩父鉄道 貨物列車ダイヤグラム</h1>
+  <p class="lede">武州原谷・影森(三輪鉱山)で石灰石を積み、三ヶ尻線経由で太平洋セメント熊谷工場(三ヶ尻)へ向かう鉱石列車のスジです。武川〜影森間は電鉄倶楽部「秩父鉄道運用表(推定)」から、途中駅での交換・待避を含めて読み取りました。スジか時刻表の行をタップすると、その列車の時刻が出ます。</p>
+  <section class="wx" aria-labelledby="wx-h"><h2 id="wx-h">撮影空模様と天気<small id="wx-meta">予報を読み込み中…</small></h2>
+    <div class="wxr" id="wxr"></div>
+    <div class="locs" id="locs"></div>
+    <div class="wlegend"><span><i class="c-sun"></i>晴れ</span><span><i class="c-partly"></i>晴れ間</span><span><i class="c-cloudy"></i>薄日・曇り</span><span><i class="c-overcast"></i>曇天</span><span><i class="c-drizzle"></i>小雨</span><span><i class="c-rain"></i>雨</span><span>太枠はその時間に貨物が通る時間。貨物をタップするとダイヤで強調します</span></div>
+  </section>
+  <div class="bar">
+    <div class="seg" role="group" aria-label="曜日"><button id="b-wd" aria-pressed="true">平日</button><button id="b-hd" aria-pressed="false">土休日</button></div>
+    <div class="seg" role="group" aria-label="拡大"><button id="z1" aria-pressed="false">全体</button><button id="z2" aria-pressed="true">標準</button><button id="z3" aria-pressed="false">拡大</button></div>
+    <div class="key"><span><i class="k-up"></i>上り 積車(→三ヶ尻)</span><span><i class="k-dn"></i>下り 返空(→影森)</span><span><i class="k-x"></i>臨時・臨時扱い区間</span><span><i class="k-s"></i>親鼻の踏切掲示(2023年)</span></div>
+    <div class="seg" role="group" aria-label="親鼻の掲示"><button id="b-sg" aria-pressed="false">2023年の親鼻掲示を重ねる</button></div>
+  </div>
+  <div class="dia">
+    <div class="labels" id="labels"></div>
+    <div class="sc" id="sc"><svg id="svg" role="img" aria-label="秩父鉄道貨物列車のダイヤグラム"></svg></div>
+  </div>
+  <div class="detail" id="detail"><p class="empty">スジをタップすると、列車番号と各駅の時刻、待避した駅を表示します。</p></div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <h2 id="tt-h">時刻表(平日)</h2>
+  <div class="cols">
+    <div><h3 style="margin:0 0 6px;font-size:17px;color:var(--up)">上り・積車 影森→三ヶ尻</h3><div class="scroll"><table id="t-up" class="tt"></table></div></div>
+    <div><h3 style="margin:0 0 6px;font-size:17px;color:var(--dn)">下り・返空 三ヶ尻→影森</h3><div class="scroll"><table id="t-dn" class="tt"></table></div></div>
+  </div>
+  <h2 style="margin-top:28px">見かたと注意</h2>
+  <ul class="note">
+    <li>時刻表は駅順に並べています。太字の着・発はその駅で交換・待避のため停車している時刻です。通過する駅は発の行に時刻を書いています。細字は運用表から読み取った時刻、灰色の小さい数字はスジから直線で補った目安です。</li>
+    <li>武川〜影森間の時刻は、電鉄倶楽部「秩父鉄道運用表」(平日=令和8年1月現在、休日=令和7年11月現在、作成者による推定)のスジを図から読み取ったもので、±1〜2分の誤差があります。駅の縦位置も同図の配置に合わせています。</li>
+    <li>三ヶ尻〜武川間(三ヶ尻線)は同図に載っていないため、貨物時刻表(とれすじ 2024年度版、2026年版と照合済み)の所要時間で補っています。単7402・7004・7407など三ヶ尻線内だけの列車も時刻表のままです。</li>
+    <li>7307(武川〜影森は臨時扱い)と臨7108は運用表に描かれていないため、時刻表の時刻を破線で薄く表示しています。7306の影森→武州原谷(臨時扱い)も時刻表から補っています。</li>
+    <li>運用表の時刻は、武川・武州原谷・影森で時刻表と数分〜20分ほど違う列車があります(例: 平日7005の武州原谷通過は運用表12:51、時刻表12:32)。ここでは運用表を優先しています。</li>
+    <li>黄色の帯は親鼻駅の踏切掲示「貨物列車が踏切をふさぐ時間帯」(2023年3月18日現在)です。旅客ダイヤは2025年3月15日に改正されており、運用表の待避駅とは一致しない時間帯があります。</li>
+    <li>撮影空模様は rail-sky と同じ判定です。気象庁モデル(Open-Meteo経由)の低・中・上層雲量と降水量から、時間ごとに晴れ〜雨を判定しています。ページを開くたびに最新の予報を読み込みます。予報の日を選ぶと、ダイヤも平日/土休日に切り替わります。祝日は考慮していません。</li>
+    <li>「臨」や臨時扱いの列車・区間は運転しない日が多く、鉱石の輸送量しだいで運休もよくあります。早朝の単機回送などは載せていません。</li>
+    <li>出典: 電鉄倶楽部「秩父鉄道運用表(推定)」、<a href="https://traindiagram.blog.jp/archives/cat_350206.html">とれすじ「秩父鉄道 貨物列車スジ」2024年度版</a>、<a href="https://207hd.com/post-54881/">秩父鉄道の貨物時刻表 2026年最新版</a>。いずれも非公式資料で、秩父鉄道の公式発表ではありません。</li>
+  </ul>
+</div></div>
+
+<script>
+{
+let DATA={wd:[],hd:[]};
+// 縦位置: 運用表の駅の配置(三ヶ尻は三ヶ尻線3.7km分を武川の上に置いた仮の位置)
+const ST=[['三ヶ尻',118.7,'mj'],['武川',130.6,'mj'],['永田',138.6],['小前田',151.8],['桜沢',156.5],['寄居',162.0,'mj'],['波久礼',173.3],['樋口',186.1],['野上',193.3],['長瀞',198.84,'mj'],['親鼻',209.4],['皆野',214.3],['和銅黒谷',222.7],['原谷',228.1,'mj'],['大野原',231.1],['秩父',238.08,'mj'],['影森',251.4,'mj']];
+const SY={};ST.forEach(s=>SY[s[0]]=s[1]);const Y0=ST[0][1],Y1=ST[ST.length-1][1];
+const NM=s=>s==='原谷'?'武州原谷':s;
+const SIGN={wd:[['1050','1056'],['1211','1219'],['1626','1638'],['1727','1733'],['1846','1854'],['2139','2149']],hd:[['936','1004'],['1227','1237'],['1331','1341'],['1452','1514'],['1545','1548'],['1917','1919'],['2123','2134']]};
+const tm=s=>Math.floor(+s/100)*60+(+s%100);
+const fmt=m=>m==null?'':Math.floor(m/60)+':'+String(Math.round(m)%60).padStart(2,'0');
+const RZ={原影:['原谷','影森'],武影:['武川','影森'],影原:['影森','原谷']};
+let day='wd',pph=110,sel=null,showSign=false;
+const T0=8*60+20,T1=23*60,H=560,PT=14,PB=26;
+const svg=document.getElementById('svg'),sc=document.getElementById('sc'),lab=document.getElementById('labels');
+const yOf=s=>PT+(SY[s]-Y0)/(Y1-Y0)*(H-PT-PB);
+lab.style.height=H+'px';
+lab.innerHTML=ST.map(s=>`<div class="${s[2]||'mn'}" style="top:${yOf(s[0])+(s[0]==='大野原'?6:s[0]==='原谷'?-3:s[0]==='桜沢'?3:0)}px">${NM(s[0])}</div>`).join('');
+const pts=t=>{const p=[];t.pts.forEach(([s,a,d])=>{if(a!=null)p.push([a,s]);if(d!=null&&d!==a)p.push([d,s])});return p};
+const dashed=(t,a,b)=>{if(t.no.startsWith('臨')||t.src==='tt-nopdf')return true;const r=RZ[t.rz];if(!r||a[1]===b[1])return false;const lo=Math.min(SY[r[0]],SY[r[1]]),hi=Math.max(SY[r[0]],SY[r[1]]),inn=s=>SY[s]>=lo&&SY[s]<=hi;return inn(a[1])&&inn(b[1])};
+function draw(){
+  const W=Math.max(sc.clientWidth,(T1-T0)/60*pph),x=m=>(m-T0)/60*pph;
+  svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  let g='';const step=pph>=160?5:pph>=90?10:30;
+  for(let m=Math.ceil(T0/step)*step;m<=T1;m+=step){const h=m%60===0,hh=m%30===0;
+    g+=`<line x1="${x(m)}" x2="${x(m)}" y1="${PT}" y2="${H-PB}" stroke="var(${h?'--hour':hh?'--grid2':'--grid'})" stroke-width="${h?1.2:1}"/>`;
+    if(h)g+=`<text x="${x(m)}" y="${H-8}" font-size="12" text-anchor="middle" fill="var(--mute)">${m/60}</text>`;}
+  for(const s of ST){const y=yOf(s[0]);g+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="var(${s[2]?'--hour':'--grid2'})" stroke-width="${s[2]?1.2:.8}" ${s[2]?'':'stroke-dasharray="3 4"'}/>`;}
+  if(showSign){const y=yOf('親鼻');g+=SIGN[day].map(([a,b])=>{const A=tm(a),B=tm(b);return `<rect x="${x(A)}" y="${y-6}" width="${Math.max(3,x(B)-x(A))}" height="12" rx="2" fill="var(--sign)" opacity=".8"/>`}).join('')}
+  g+=DATA[day].map((t,i)=>{const p=pts(t);if(p.length<2)return'';const col=t.dir==='u'?'var(--up)':'var(--dn)';const on=sel===t.no,dim=sel&&!on;let segs='';
+    for(let j=0;j<p.length-1;j++){const a=p[j],b=p[j+1];const flat=a[1]===b[1];
+      segs+=`<path d="M${x(a[0])},${yOf(a[1])}L${x(b[0])},${yOf(b[1])}" stroke="${col}" stroke-width="${on?3.6:flat?2.6:1.7}" fill="none" ${dashed(t,a,b)?'stroke-dasharray="6 4"':''} opacity="${t.src==='tt-nopdf'?(dim?.2:.5):(dim?.3:1)}"/>`;}
+    const d='M'+p.map(q=>x(q[0])+','+yOf(q[1])).join('L');
+    const k=Math.min(p.length-2,Math.max(0,Math.floor(p.length/2)-1));let a=p[k],b=p[k+1];for(let j=0;j<p.length-1;j++){if(p[j][1]!==p[j+1][1]&&!['影森','三ヶ尻'].includes(p[j][1])&&!['影森','三ヶ尻'].includes(p[j+1][1])&&Math.abs(SY[p[j+1][1]]-SY[p[j][1]])>Math.abs(SY[b[1]]-SY[a[1]])){a=p[j];b=p[j+1]}}
+    const lx=(x(a[0])+x(b[0]))/2,ly=(yOf(a[1])+yOf(b[1]))/2;
+    return `<g class="tr" data-i="${i}" style="cursor:pointer">${segs}<path d="${d}" stroke="transparent" stroke-width="14" fill="none"/><text x="${lx+4}" y="${ly-3}" font-size="${on?13:11}" font-weight="${on?700:400}" fill="${col}" paint-order="stroke" stroke="var(--panel)" stroke-width="3">${t.no}</text></g>`}).join('');
+  svg.innerHTML=g;
+}
+const kind=t=>t.dir==='u'?(t.no.includes('単')?'上り 単機':'上り 積車(石灰石)'):'下り 返空';
+const RZT={原影:'武州原谷〜影森は臨時扱い',武影:'武川〜影森は臨時扱い',影原:'影森〜武州原谷は臨時扱い'};
+function show(t){
+  const d=document.getElementById('detail');
+  if(!t){d.innerHTML='<p class="empty">スジをタップすると、列車番号と各駅の時刻、待避した駅を表示します。</p>';return}
+  const extra=[t.note,RZT[t.rz],t.src==='tt-nopdf'?'運用表に記載なし(時刻表の時刻)':t.src==='tt'?'三ヶ尻線内のみ(時刻表)':''].filter(Boolean).join('・');
+  const times=t.pts.map(([s,a,dd])=>a!=null&&a!==dd?`<span class="stop"><b>${NM(s)}</b> ${fmt(a)}–${fmt(dd)}</span>`:`<span><b>${NM(s)}</b> ${fmt(a??dd)}</span>`).join('');
+  d.innerHTML=`<h3 style="color:${t.dir==='u'?'var(--up)':'var(--dn)'}">${t.no}レ <span style="font-size:14px;font-weight:400;color:var(--mute)">${kind(t)}${extra?'・'+extra:''}</span></h3><p class="times">${times}</p>`;
+}
+function cellsFor(t){
+  // 駅ごとの時刻: 読み取った時刻はそのまま、通過駅はスジから直線補間(イタリック)
+  const p=pts(t),out={};const ys=p.map(q=>SY[q[1]]);const lo=Math.min(...ys),hi=Math.max(...ys);
+  t.pts.forEach(([s,a,d],j)=>{out[s]={a,d,k:a!=null&&a!==d?'stop':'pass',last:j===t.pts.length-1&&j>0}});
+  for(const[s,y]of ST){if(out[s]||y<lo||y>hi)continue;
+    for(let j=0;j<p.length-1;j++){const y1=SY[p[j][1]],y2=SY[p[j+1][1]];if(y1!==y2&&(y-y1)*(y-y2)<=0){const m=p[j][0]+(p[j+1][0]-p[j][0])*(y-y1)/(y2-y1);out[s]={a:m,d:m,k:'est'};break}}}
+  return out}
+function tables(){
+  document.getElementById('tt-h').textContent='時刻表('+(day==='wd'?'平日':'土休日')+')';
+  const mk=dir=>{const trs=DATA[day].map((t,i)=>[t,i]).filter(([t])=>t.dir===dir).sort((a,b)=>pts(a[0])[0][0]-pts(b[0])[0][0]);
+    const order=dir==='d'?ST:[...ST].reverse();const C=trs.map(([t])=>cellsFor(t));
+    let h=`<thead><tr><th class="stn">列車番号</th>${trs.map(([t,i])=>`<th data-i="${i}" class="${sel===t.no?'sel':''}">${t.no}</th>`).join('')}</tr></thead><tbody>`;
+    for(const[s,,mj]of order){
+      const has=C.some(c=>c[s]&&c[s].k==='stop');
+      const row=(lbl,f)=>`<tr><td class="stn${mj?' mj':''}">${lbl}</td>${trs.map(([t,i],k)=>`<td data-i="${i}" class="${sel===t.no?'sel':''}">${f(C[k][s])}</td>`).join('')}</tr>`;
+      if(has){
+        h+=row(NM(s)+' <small>着</small>',c=>!c?'':c.k==='stop'?`<b>${fmt(c.a)}</b>`:c.last?fmt(c.a):'');
+        h+=row(NM(s)+' <small>発</small>',c=>!c||c.last?'':c.k==='stop'?`<b>${fmt(c.d)}</b>`:c.k==='est'?`<i>${fmt(c.a)}</i>`:fmt(c.a??c.d));
+      } else h+=row(NM(s),c=>!c?'':c.k==='est'?`<i>${fmt(c.a)}</i>`:fmt(c.a??c.d));
+    }
+    h+=`<tr class="rm"><td class="stn">備考</td>${trs.map(([t,i])=>`<td data-i="${i}" class="n">${[t.note,RZT[t.rz],t.src==='tt-nopdf'?'運用表に記載なし':''].filter(Boolean).join('・')}</td>`).join('')}</tr></tbody>`;
+    return h};
+  document.getElementById('t-up').innerHTML=mk('u');
+  document.getElementById('t-dn').innerHTML=mk('d');
+}
+function pick(i){const t=DATA[day][i];sel=sel===t.no?null:t.no;show(sel?t:null);draw();tables();
+  if(sel){const p=pts(t);const cx=((p[0][0]+p[p.length-1][0])/2-T0)/60*pph;if(cx<sc.scrollLeft||cx>sc.scrollLeft+sc.clientWidth)sc.scrollTo({left:cx-sc.clientWidth/2,behavior:'smooth'})}}
+svg.addEventListener('click',e=>{const g=e.target.closest('.tr');if(g)pick(+g.dataset.i)});
+for(const id of['t-up','t-dn'])document.getElementById(id).addEventListener('click',e=>{const r=e.target.closest('[data-i]');if(r){pick(+r.dataset.i);document.getElementById('detail').scrollIntoView({block:'nearest',behavior:'smooth'})}});
+const setDay=d=>{day=d;sel=null;show(null);document.getElementById('b-wd').setAttribute('aria-pressed',d==='wd');document.getElementById('b-hd').setAttribute('aria-pressed',d==='hd');draw();tables()};
+document.getElementById('b-wd').onclick=()=>setDay('wd');document.getElementById('b-hd').onclick=()=>setDay('hd');
+const zoom=(v,id)=>{pph=v;['z1','z2','z3'].forEach(z=>document.getElementById(z).setAttribute('aria-pressed',z===id));draw()};
+document.getElementById('z1').onclick=()=>zoom(Math.max(40,(sc.clientWidth-4)/((T1-T0)/60)),'z1');
+document.getElementById('z2').onclick=()=>zoom(110,'z2');
+document.getElementById('z3').onclick=()=>zoom(220,'z3');
+document.getElementById('b-sg').onclick=e=>{showSign=!showSign;e.currentTarget.setAttribute('aria-pressed',showSign);draw()};
+const ro=new ResizeObserver(()=>draw());ro.observe(sc);
+fetch('freight.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{DATA={wd:j.wd,hd:j.hd};draw();tables();loadWx()}).catch(()=>{document.getElementById('detail').innerHTML='<p class="empty">freight.json を読み込めませんでした。</p>'});
+/* ---- 撮影空模様(rail-sky と同じ判定: 気象庁モデル via Open-Meteo) ---- */
+const WD='日月火水木金土',LB={sun:'晴れ',partly:'晴れ間',cloudy:'薄日・曇り',overcast:'曇天',drizzle:'小雨',rain:'雨'};
+const effC=(l,m,h)=>100*(1-(1-(l||0)/100)*(1-0.7*(m||0)/100)*(1-0.3*(h||0)/100));
+const hourClass=(l,m,h,p)=>p!=null&&p>=0.5?'rain':p!=null&&p>=0.1?'drizzle':(e=>e<30?'sun':e<60?'partly':e<85?'cloudy':'overcast')(effC(l,m,h));
+function verdict(cs){const n=c=>cs.filter(x=>x===c).length,sun=n('sun')+0.5*n('partly'),wet=n('rain')+0.5*n('drizzle');
+  return wet>=3?['✕','雨']:sun>=5?['◎','晴れ']:sun>=2?['○','晴れ間あり']:wet>=1?['△','曇り時々雨']:['△','曇り']}
+const WCODE=c=>c==null?'':c===0?'快晴':c===1?'晴れ':c===2?'晴れ時々曇り':c===3?'曇り':c<=48?'霧':c<=57?'霧雨':c<=67?'雨':c<=77?'雪':c<=82?'にわか雨':c<=86?'にわか雪':'雷雨';
+let CFG=null,FC=null,WDAY=null;
+const dtype=day=>{const w=new Date(day+'T00:00:00Z').getUTCDay();return w===0||w===6?'hd':'wd'};
+function timeAt(t,s){const c=cellsFor(t)[s];if(!c)return null;return c.k==='stop'?{a:c.a,d:c.d,stop:1}:{a:c.a,d:c.a,est:c.k==='est'}}
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function loadWx(){
+  try{const r=await fetch('config.json',{cache:'no-store'});CFG=await r.json()}catch(e){document.getElementById('wx-meta').textContent='config.json を読み込めませんでした';return}
+  const L=CFG.locations;
+  const q=new URLSearchParams({latitude:L.map(l=>l.lat).join(','),longitude:L.map(l=>l.lon).join(','),hourly:'cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation',daily:'sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum',models:'jma_seamless',timezone:'Asia/Tokyo',forecast_days:CFG.forecast_days||7});
+  const url='https://api.open-meteo.com/v1/forecast?'+q;let ok=false,why='';
+  for(const w of[0,2000,5000]){if(w)await new Promise(r=>setTimeout(r,w));
+    try{const ac=new AbortController(),tm_=setTimeout(()=>ac.abort(),10000);const r=await fetch(url,{signal:ac.signal});clearTimeout(tm_);
+      if(r.ok){const j=await r.json();FC=Array.isArray(j)?j:[j];ok=true;try{localStorage.setItem('cf-wx',JSON.stringify({at:Date.now(),url,FC}))}catch(e){}break}
+      why=String(r.status);if(r.status!==429&&r.status<500)break}catch(e){why=e.name==='AbortError'?'タイムアウト':'通信エラー';break}}
+  let note='';
+  if(!ok){try{const c=JSON.parse(localStorage.getItem('cf-wx')||'null');if(c&&c.url===url&&Date.now()-c.at<36*3600e3){FC=c.FC;note=`(前回 ${new Date(c.at).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} の取得分。最新の取得に失敗: ${why})`}}catch(e){}}
+  if(!FC){document.getElementById('wx-meta').textContent=`予報を取得できませんでした(${why})。少し待って再読み込みしてください`;return}
+  const now=new Date();
+  document.getElementById('wx-meta').textContent=note||`気象庁モデル(Open-Meteo経由) ${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')} 取得`;
+  WDAY=FC[0].daily.time[0];renderWx(true)}
+function dayRows(i,day){const h=FC[i].hourly,d=FC[i].daily,k=d.time.indexOf(day);if(k<0)return null;
+  const rise=+d.sunrise[k].slice(11,13),set=+d.sunset[k].slice(11,13);
+  const rows=h.time.map((t,j)=>j).filter(j=>h.time[j].slice(0,10)===day&&+h.time[j].slice(11,13)>=5&&+h.time[j].slice(11,13)<=19).map(j=>{const hr=+h.time[j].slice(11,13);const lit=hr>=rise&&hr<=set;return{hr,lit,cls:h.cloud_cover_low[j]==null?null:hourClass(h.cloud_cover_low[j],h.cloud_cover_mid[j],h.cloud_cover_high[j],h.precipitation[j])}});
+  return{rows,sun:[d.sunrise[k].slice(11,16),d.sunset[k].slice(11,16)],code:d.weather_code[k],hi:d.temperature_2m_max[k],lo:d.temperature_2m_min[k],pr:d.precipitation_sum[k]}}
+function renderWx(first){
+  const days=FC[0].daily.time,ci=Math.max(0,CFG.locations.findIndex(l=>l.id===CFG.summary_location));
+  document.getElementById('wxr').innerHTML=days.map((day,n)=>{const r=dayRows(ci,day),dt=new Date(day+'T00:00:00Z');const v=r?verdict(r.rows.filter(x=>x.lit&&x.cls).map(x=>x.cls)):['',''];
+    return `<button class="wxd" type="button" data-day="${day}" aria-pressed="${day===WDAY}"><span class="mk">${v[0]}</span><b>${dt.getUTCMonth()+1}/${dt.getUTCDate()}(${WD[dt.getUTCDay()]})${n===0?' 今日':n===1?' 明日':''}</b>${r?esc(WCODE(r.code)):''}<br><span class="hi">${r?Math.round(r.hi):'–'}℃</span> / <span class="lo">${r?Math.round(r.lo):'–'}℃</span><br><span class="pp">降水 ${r&&r.pr!=null?r.pr.toFixed(1):'–'}mm</span></button>`}).join('');
+  const ty=dtype(WDAY);if(ty!==day)setDay(ty);
+  const toMin=s=>+s.slice(0,2)*60+ +s.slice(3,5);
+  document.getElementById('locs').innerHTML=CFG.locations.map((l,i)=>{const r=dayRows(i,WDAY);if(!r)return'';
+    const lit=r.rows.filter(x=>x.lit&&x.cls);const v=verdict(lit.map(x=>x.cls));
+    const fr=DATA[ty].map((t,ti)=>[t,ti,timeAt(t,l.station)]).filter(x=>x[2]).sort((a,b)=>a[2].a-b[2].a);
+    const trHours=new Set(fr.map(x=>Math.floor(x[2].a/60)));
+    const strip=r.rows.map(x=>`<span title="${x.hr}時 ${x.lit&&x.cls?LB[x.cls]:'日の出前・日没後'}"><i class="${x.lit&&x.cls?'c-'+x.cls:'c-dark'}" style="${trHours.has(x.hr)?'outline:2px solid var(--ink);outline-offset:-2px':''}"></i>${x.hr}</span>`).join('');
+    const sunA=toMin(r.sun[0]),sunB=toMin(r.sun[1]);const frl=fr.filter(x=>x[2].a>=sunA&&x[2].a<=sunB),dark=fr.length-frl.length;
+    const chips=frl.map(([t,ti,z])=>{const hr=Math.floor(z.a/60),row=r.rows.find(x=>x.hr===hr);const okl=row&&row.lit&&row.cls&&z.a>=toMin(r.sun[0])&&z.a<=toMin(r.sun[1]);
+      const tt=z.stop?`${fmt(z.a)}–${fmt(z.d)}`:(z.est?'≈':'')+fmt(z.a);
+      return `<span data-i="${ti}" class="${t.dir==='u'?'u':'d'}" title="${t.dir==='u'?'上り積車':'下り返空'}"><i class="${okl?'c-'+row.cls:'c-dark'}"></i>${t.dir==='u'?'↑':'↓'}${tt} ${esc(t.no)} ${okl?LB[row.cls]:'暗い'}</span>`}).join('');
+    const darkNote=dark?`<span style="border:0;color:var(--mute);cursor:default">ほか日の出前・日没後 ${dark}本</span>`:'';
+    return `<div class="loc"><div class="loc-h"><span class="mk">${v[0]}</span><span class="nm">${esc(l.name)}</span><span class="vd">${v[1]}・日の出${r.sun[0]} 日の入${r.sun[1]}・${esc(NM(l.station))}を通る貨物(${ty==='wd'?'平日':'土休日'}ダイヤ)</span></div><div class="strip">${strip}</div><div class="fr">${chips||'<span style="border:0">この日の日中に通る貨物はありません</span>'}${darkNote}</div></div>`}).join('');
+}
+document.getElementById('wxr').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(b){WDAY=b.dataset.day;renderWx()}});
+document.getElementById('locs').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){pick(+b.dataset.i);document.getElementById('detail').scrollIntoView({block:'nearest',behavior:'smooth'})}});
+}
+</script>
+</body>
+</html>

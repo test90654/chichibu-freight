@@ -1,0 +1,14 @@
+{
+  "weekdays": [4, 5],
+  "_weekdays_note": "通知する曜日。0=日 1=月 2=火 3=水 4=木 5=金 6=土（rail-sky と同じ木・金）",
+  "summary_location": "nagatoro",
+  "locations": [
+    { "id": "yorii",    "name": "寄居",     "station": "寄居",     "lat": 36.1183, "lon": 139.1930 },
+    { "id": "nagatoro", "name": "長瀞",     "station": "長瀞",     "lat": 36.0985, "lon": 139.1099 },
+    { "id": "oyahana",  "name": "親鼻",     "station": "親鼻",     "lat": 36.0780, "lon": 139.1040 },
+    { "id": "wado",     "name": "和銅黒谷", "station": "和銅黒谷", "lat": 36.0290, "lon": 139.0955 },
+    { "id": "chichibu", "name": "秩父",     "station": "秩父",     "lat": 35.9919, "lon": 139.0857 }
+  ],
+  "forecast_days": 7,
+  "dashboard_url": "https://test90654.github.io/chichibu-freight/"
+}

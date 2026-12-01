@@ -1,0 +1,25 @@
+name: chichibu-freight-notify
+
+on:
+  schedule:
+    # 毎日 20:53 JST（= 11:53 UTC）。気象庁モデルの夕方更新後に実行
+    - cron: "53 11 * * *"
+  workflow_dispatch: {}   # Actions 画面から手動実行も可
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 撮影空模様と貨物の時刻を通知
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_SERVER: ${{ secrets.NTFY_SERVER }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+        run: python notify.py
